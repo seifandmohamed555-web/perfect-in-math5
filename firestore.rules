@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return isSignedIn() && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+    function isAssistant() {
+      return isSignedIn() && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'assistant');
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if true; // Allow registration
+      allow update, delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Lessons Collection
+    match /lessons/{lessonId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || isAssistant();
+    }
+
+    // Homework & Exams
+    match /homework/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || isAssistant();
+    }
+    
+    match /exams/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || isAssistant();
+    }
+
+    // Submissions
+    match /submissions/{subId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin() || isAssistant();
+    }
+
+    // Settings
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
